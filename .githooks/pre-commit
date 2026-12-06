@@ -1,0 +1,23 @@
+#!/bin/sh
+# Tripbook guard: this clone holds a personal trip (names, bookings, tickets).
+# Commits and pushes are refused so that private data never reaches a public repository.
+# Maintainers opt in once with: git config tripbook.maintainer true
+
+[ "$(git config --bool tripbook.maintainer 2>/dev/null)" = "true" ] && exit 0
+
+action="${TRIPBOOK_GUARD_ACTION:-commit}"
+cat >&2 <<EOF
+
+Tripbook : $action bloqué.
+
+Ce dossier contient votre voyage (noms, réservations, billets). Le dépôt d'origine
+est public : un commit ou un push risquerait de publier ces données.
+Vous n'avez pas besoin de git pour utiliser l'app ; vos données restent dans data/.
+
+Pour contribuer au code (sans données personnelles), en connaissance de cause :
+    git config tripbook.maintainer true
+
+Tripbook: $action blocked to keep your private trip data out of a public repository.
+
+EOF
+exit 1

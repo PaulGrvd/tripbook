@@ -39,6 +39,7 @@ const fmtExp = e => isLocal(e) ? local(e.amount) : money(e.amount);
 const fileUrl = n => withToken("files/" + encodeURIComponent(n));
 const mapsUrl = b => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((b.name || "") + " " + (b.address || ""))}`;
 const isTouch = matchMedia("(pointer: coarse)").matches;
+const wide = () => matchMedia("(min-width: 900px) and (min-height: 500px)").matches; // ordinateur : rail de navigation, panneau de carte latéral (voir app.css)
 
 // ---------- icônes (trait, 24px) ----------
 const ICONS = {
@@ -236,15 +237,18 @@ function toast(msg, err, action) {
 }
 
 // ---------- feuilles (bottom sheets) ----------
-let sheetClose = null;
+let sheetClose = null, sheetOpener = null, sheetSeq = 0;
 function openSheet(html, { onClose, cls = "" } = {}) {
   const m = $("#modal");
-  m.innerHTML = `<div class="sheet ${cls}" role="dialog" aria-modal="true"><div class="grab" aria-hidden="true"></div>${html}</div>`;
+  if (m.hidden || !sheetOpener) sheetOpener = document.activeElement;
+  sheetSeq++;
+  m.innerHTML = `<div class="sheet ${cls}" role="dialog" aria-modal="true" tabindex="-1"><div class="grab" aria-hidden="true"></div>${html}</div>`;
   m.hidden = false;
   requestAnimationFrame(() => m.classList.add("open"));
   sheetClose = onClose || null;
   m.onclick = e => { if (e.target === m) closeModal(); };
   bindSheetDrag(m.querySelector(".sheet"));
+  if (!isTouch) m.querySelector(".sheet").focus({ preventScroll: true });
   return m.querySelector(".sheet");
 }
 function closeModal(result) {
@@ -252,7 +256,11 @@ function closeModal(result) {
   const cb = sheetClose; sheetClose = null;
   m.classList.remove("open");
   setTimeout(() => { if (!m.classList.contains("open")) { m.hidden = true; m.innerHTML = ""; } }, 220);
+  const op = sheetOpener, seq = sheetSeq; sheetOpener = null;
   if (cb) cb(result);
+  // le focus revient à l'élément qui a ouvert la feuille, sauf si une autre feuille vient de la remplacer
+  if (seq !== sheetSeq) sheetOpener = op;
+  else if (!isTouch && op && op.isConnected && op !== document.body) op.focus({ preventScroll: true });
 }
 // glisser vers le bas pour fermer
 function bindSheetDrag(sh) {
@@ -261,7 +269,17 @@ function bindSheetDrag(sh) {
   sh.addEventListener("touchmove", e => { if (y0 == null) return; dy = Math.max(0, e.touches[0].clientY - y0); if (dy > 4) { sh.style.transition = "none"; sh.style.transform = `translateY(${dy}px)`; } }, { passive: true });
   sh.addEventListener("touchend", () => { if (y0 == null) return; sh.style.transition = ""; sh.style.transform = ""; if (dy > 110) closeModal(null); y0 = null; }, { passive: true });
 }
-document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#modal").hidden) closeModal(null); });
+document.addEventListener("keydown", e => {
+  const m = $("#modal"); if (m.hidden || !m.classList.contains("open")) return;
+  if (e.key === "Escape") { closeModal(null); return; }
+  if (e.key !== "Tab") return;
+  // Tab reste dans la feuille ouverte
+  const f = [...m.querySelectorAll("button,[href],input:not([type=hidden]),select,textarea,summary")].filter(el => !el.disabled && el.getClientRects().length);
+  if (!f.length) { e.preventDefault(); return; }
+  const first = f[0], last = f[f.length - 1], a = document.activeElement;
+  if (e.shiftKey && (a === first || !m.contains(a) || a === m.firstElementChild)) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && (a === last || !m.contains(a))) { e.preventDefault(); first.focus(); }
+});
 
 // menu d'actions (•••)
 function actionSheet(title, items) {
@@ -740,7 +758,7 @@ function mapPanel(p) {
     }).join("");
     return `<p class="list-label"><i class="dot" style="--c:${p.color(d.id)}"></i><span>${fmtDow(d.date)} ${fmtDay(d.date)} · ${esc(d.title)}</span><button type="button" class="link" data-go="#day/${esc(d.id)}">Journée</button></p><div class="list">${acts || `<p class="empty-inline">Rien de prévu.</p>`}</div>`;
   }).join("");
-  return `<div class="map-panel ${S.map.sheet}"><button type="button" class="map-panel-head" data-act="mapSheet" aria-expanded="${S.map.sheet !== "peek"}"><span class="grab" aria-hidden="true"></span><span class="head-text"><strong class="ttl">${esc(p.city)}</strong><span class="sub">${fmtDay(first.date)}${last !== first ? " – " + fmtDay(last.date) : ""} · ${p.days.length} jour${p.days.length > 1 ? "s" : ""}${p.pins.length ? ` · ${p.pins.length} lieu${p.pins.length > 1 ? "x" : ""}` : ""}</span></span></button><button type="button" class="iconbtn map-close" data-act="mapPlace" data-key="" aria-label="Fermer">${icon("close", 20)}</button>
+  return `<div class="map-panel ${S.map.sheet}"><button type="button" class="map-panel-head" data-act="mapSheet" aria-expanded="${wide() || S.map.sheet !== "peek"}"><span class="grab" aria-hidden="true"></span><span class="head-text"><strong class="ttl">${esc(p.city)}</strong><span class="sub">${fmtDay(first.date)}${last !== first ? " – " + fmtDay(last.date) : ""} · ${p.days.length} jour${p.days.length > 1 ? "s" : ""}${p.pins.length ? ` · ${p.pins.length} lieu${p.pins.length > 1 ? "x" : ""}` : ""}</span></span></button><button type="button" class="iconbtn map-close" data-act="mapPlace" data-key="" aria-label="Fermer">${icon("close", 20)}</button>
     <div class="daychips">${legend}</div>
     ${lodg ? `<div class="list">${lodg}</div>` : ""}${days}</div>`;
 }
@@ -781,6 +799,7 @@ async function mountMap() {
 }
 // panneau à deux positions : ouvert (46 %) ou replié (en-tête + jours) ; appui sur l'en-tête ou glissement vertical
 function setSheet(st) {
+  if (wide()) return; // panneau latéral toujours déplié
   S.map.sheet = st;
   const p = $("#view .map-panel"); if (!p) return;
   p.classList.toggle("peek", st === "peek"); p.classList.toggle("open", st !== "peek");
@@ -794,10 +813,11 @@ function bindSheet() {
   p.addEventListener("touchmove", e => { if (y0 != null) dy = e.touches[0].clientY - y0; }, { passive: true });
   p.addEventListener("touchend", () => { if (y0 == null) return; if (dy > 40 && S.map.sheet !== "peek") setSheet("peek"); else if (dy < -40 && S.map.sheet === "peek") setSheet("open"); y0 = null; }, { passive: true });
 }
-const panelHeight = () => { const p = $("#view .map-panel"); return !p ? 0 : S.map.sheet === "peek" ? PEEK : Math.round(p.parentElement.clientHeight * .46); };
+const panelHeight = () => { const p = $("#view .map-panel"); return !p || wide() ? 0 : S.map.sheet === "peek" ? PEEK : Math.round(p.parentElement.clientHeight * .46); };
+const panelWidth = () => { const p = $("#view .map-panel"); return p && wide() ? p.offsetWidth + 12 : 0; }; // place prise à gauche par le panneau latéral
 function openPin(id) {
   const m = MAP.markers[id], pin = MAP.pins[id]; if (!m || !pin) return;
-  MAP.map.openPopup(L.popup({ closeButton: false, offset: [0, pin.kind === "hotel" ? -18 : -14], className: "mk-popup", autoPanPaddingTopLeft: L.point(16, 64), autoPanPaddingBottomLeft: L.point(16, panelHeight() + 16) }).setLatLng(m.getLatLng()).setContent(popupHtml(pin)));
+  MAP.map.openPopup(L.popup({ closeButton: false, offset: [0, pin.kind === "hotel" ? -18 : -14], className: "mk-popup", autoPanPaddingTopLeft: L.point(16 + panelWidth(), 64), autoPanPaddingBottomLeft: L.point(16, panelHeight() + 16) }).setLatLng(m.getLatLng()).setContent(popupHtml(pin)));
 }
 // position de l'utilisateur : point bleu + recentrage
 function locateMe() {
@@ -808,7 +828,7 @@ function locateMe() {
     MAP.me.clearLayers();
     L.circle(at, { radius: Math.min(pos.coords.accuracy || 0, 500), color: "#2b7de9", weight: 1, fillOpacity: .12, interactive: false }).addTo(MAP.me);
     L.marker(at, { icon: L.divIcon({ className: "mk", html: '<div class="mk-me"></div>', iconSize: [44, 44], iconAnchor: [22, 22] }), keyboard: false, interactive: false }).addTo(MAP.me);
-    const z = Math.max(MAP.map.getZoom(), 15), pt = MAP.map.project(at, z).add([0, panelHeight() / 2 - 20]);
+    const z = Math.max(MAP.map.getZoom(), 15), pt = MAP.map.project(at, z).add([-panelWidth() / 2, panelHeight() / 2 - 20]);
     MAP.map.setView(MAP.map.unproject(pt, z), z, { animate: anim() });
   }, () => toast("Position indisponible", true), { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
 }
@@ -857,7 +877,7 @@ function drawMarkers() {
   // recadrage seulement quand la sélection change (pas à chaque synchro)
   const key = (S.map.place || "all") + "/" + S.map.day;
   if (key === MAP.fitKey) return;
-  const pad = { paddingTopLeft: L.point(28, 96), paddingBottomRight: L.point(28, ph + 28), animate: !!MAP.fitKey && anim() };
+  const pad = { paddingTopLeft: L.point(28 + panelWidth(), 96), paddingBottomRight: L.point(28, ph + 28), animate: !!MAP.fitKey && anim() };
   MAP.fitKey = key;
   if (!p) { const pts = ps.map(x => x.center); if (pts.length) MAP.map.fitBounds(L.latLngBounds(pts), { ...pad, maxZoom: 8 }); return; }
   let pts = p.pins.filter(x => !S.map.day || x.kind === "hotel" || x.day.id === S.map.day).map(x => x.latlng);
@@ -904,7 +924,7 @@ function layoutLabels() {
 function focusPin(id) {
   const m = MAP.markers[id]; if (!m || !MAP.map) return;
   setSheet("peek");
-  const z = Math.max(MAP.map.getZoom(), 15), pt = MAP.map.project(m.getLatLng(), z).add([0, panelHeight() / 2 - 20]);
+  const z = Math.max(MAP.map.getZoom(), 15), pt = MAP.map.project(m.getLatLng(), z).add([-panelWidth() / 2, panelHeight() / 2 - 20]);
   MAP.map.setView(MAP.map.unproject(pt, z), z, { animate: anim() });
   if (anim()) MAP.map.once("moveend", () => openPin(id)); else openPin(id);
 }

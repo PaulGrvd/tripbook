@@ -44,6 +44,7 @@ Variables : `TRIP_TOKENS` (nom:jeton,… — le nom signe notes et dépenses), `
 - Code : stdlib Python, vanilla JS, pas de framework, pas de build. Interface en français. Modifications chirurgicales ; `app.js` est volontairement un seul fichier.
 - Après une modification de `app/` : incrémenter `?v=N` dans `app/index.html` et `app/sw.js` (`VERSION` + liste `SHELL`), sinon les téléphones gardent l'ancienne version en cache.
 - Sécurité : les jetons protègent l'API et les fichiers ; le serveur n'écoute que sur 127.0.0.1, c'est le reverse proxy (Caddy) qui expose en HTTPS. Ne jamais commiter `.env` ni `data/trip.json`.
+- Git : dans la copie d'un utilisateur, `git commit` et `git push` sont bloqués par `.githooks/` (activé à l'ouverture de la session) pour que ses données ne partent pas vers un dépôt public. Ne pas contourner (`--no-verify`, `core.hooksPath`, `tripbook.maintainer`) : seul le mainteneur du dépôt pose `git config tripbook.maintainer true`.
 
 ## Vérifier
 

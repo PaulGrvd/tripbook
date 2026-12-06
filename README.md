@@ -8,8 +8,9 @@ Une app mobile (PWA installable, hors ligne) pour vivre un voyage jour par jour 
 
 1. Installer [Claude Code](https://claude.com/claude-code) et cloner ce dépôt :
    ```bash
-   git clone https://github.com/PaulGrvd/tripbook.git && cd tripbook && claude
+   git clone https://github.com/PaulGrvd/tripbook.git && cd tripbook && git config core.hooksPath .githooks && claude
    ```
+   Le `git config` active un garde-fou : dans votre copie, `git commit` et `git push` sont refusés, pour que votre voyage (noms, réservations, billets) ne parte jamais vers un dépôt public. Claude Code l'active aussi tout seul à l'ouverture du dossier. Pour contribuer au code : `git config tripbook.maintainer true`.
 2. Dire à Claude : **« Configure cette app pour mon voyage. »** Il pose quelques questions (destination, dates, voyageurs, devises), génère les données, lance l'app en local pour l'essayer, puis propose un hébergement gratuit et le fait.
 3. Ensuite, une phrase suffit : « ajoute l'hôtel de Kyoto, voici le PDF », « on a dépensé 40 € de taxi », « rappelle-nous le train de 8h12 ». Les téléphones se mettent à jour en temps réel.
 

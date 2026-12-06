@@ -10,3 +10,5 @@ data/backups/
 data/push.json
 data/vapid/
 .gstack/
+.envrc
+STATE.md

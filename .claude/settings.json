@@ -1,0 +1,35 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "git -C \"$CLAUDE_PROJECT_DIR\" config core.hooksPath .githooks"
+          }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "deny": [
+      "Bash(firebase deploy:*)",
+      "Bash(firebase firestore:delete:*)",
+      "Bash(firebase hosting:*)",
+      "Bash(gcloud run deploy:*)",
+      "Bash(gcloud run services update:*)",
+      "Bash(gcloud builds submit:*)",
+      "Bash(gcloud config set:*)",
+      "Bash(gcloud auth:*)",
+      "Bash(gcloud projects delete:*)",
+      "Bash(gcloud iam:*)",
+      "Bash(wrangler deploy:*)",
+      "Bash(npx wrangler deploy:*)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)"
+    ],
+    "ask": [
+      "Bash(git push:*)"
+    ]
+  }
+}
